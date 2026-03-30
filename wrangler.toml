@@ -19,6 +19,4 @@ command = "npm install"
 cwd = "."
 
 [env.production]
-routes = [
-  { pattern = "becomeyou.workers.dev/*", zone_name = "example.com" }
-]
+# Workers.dev domain requires no additional route configuration

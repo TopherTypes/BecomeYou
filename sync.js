@@ -6,7 +6,7 @@
 
 class SyncManager {
   constructor() {
-    this.CLOUDFLARE_ENDPOINT = 'https://becomeyou.workers.dev/sync';
+    this.CLOUDFLARE_ENDPOINT = 'https://becoming-you.christopher-d-ramshaw.workers.dev/sync';
     this.syncEnabled = false; // Disabled by default (Phase 1 behavior)
     this.lastSyncTime = null;
     this.syncInProgress = false;
@@ -455,6 +455,72 @@ class SyncManager {
       console.error('[SYNC] Sync error:', error);
       return localData; // Fall back to local
     }
+  }
+
+  /**
+   * Generate a new UUID v4 for SyncKey
+   */
+  _generateUUID() {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      const v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+
+  /**
+   * Get or create SyncKey from localStorage
+   * Returns existing key or generates new one
+   */
+  getSyncKey() {
+    let syncKey = localStorage.getItem('becomeyou_synckey');
+    if (!syncKey) {
+      syncKey = this._generateUUID();
+      localStorage.setItem('becomeyou_synckey', syncKey);
+      console.log('[SYNC] Generated new SyncKey:', syncKey);
+    }
+    return syncKey;
+  }
+
+  /**
+   * Set a custom SyncKey (user-provided)
+   * Validates format (should be UUID v4)
+   */
+  setSyncKey(syncKey) {
+    if (!this._isValidSyncKey(syncKey)) {
+      console.error('[SYNC] Invalid SyncKey format');
+      return false;
+    }
+    localStorage.setItem('becomeyou_synckey', syncKey);
+    console.log('[SYNC] SyncKey updated:', syncKey);
+    return true;
+  }
+
+  /**
+   * Validate SyncKey format (UUID v4)
+   */
+  _isValidSyncKey(syncKey) {
+    // UUID v4 regex pattern
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    return typeof syncKey === 'string' && uuidPattern.test(syncKey);
+  }
+
+  /**
+   * Regenerate SyncKey (e.g., for new device or reset)
+   */
+  regenerateSyncKey() {
+    const newSyncKey = this._generateUUID();
+    localStorage.setItem('becomeyou_synckey', newSyncKey);
+    console.log('[SYNC] SyncKey regenerated:', newSyncKey);
+    return newSyncKey;
+  }
+
+  /**
+   * Clear SyncKey from storage (used for logout/reset)
+   */
+  clearSyncKey() {
+    localStorage.removeItem('becomeyou_synckey');
+    console.log('[SYNC] SyncKey cleared');
   }
 }
 

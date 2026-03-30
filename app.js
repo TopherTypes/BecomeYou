@@ -494,7 +494,8 @@ class Application {
       // Sync check-in to cloud if sync is enabled (debounced)
       if (syncManager.syncEnabled) {
         const data = dataManager.loadData();
-        syncManager.debouncedPush(data.syncKey, data);
+        const syncKey = syncManager.getSyncKey();
+        syncManager.debouncedPush(syncKey, data);
       }
 
       // Clear feedback after 3 seconds
@@ -521,11 +522,30 @@ class Application {
    */
   renderSettings() {
     const data = dataManager.loadData();
-    if (data) {
-      const syncKeyDisplay = document.getElementById('sync-key-display');
-      if (syncKeyDisplay) {
-        syncKeyDisplay.textContent = data.syncKey;
-      }
+
+    // Display device SyncKey for cross-device sync
+    const syncKeyDisplay = document.getElementById('sync-key-display');
+    if (syncKeyDisplay) {
+      const deviceSyncKey = syncManager.getSyncKey();
+
+      // Create SyncKey display with controls
+      syncKeyDisplay.innerHTML = `
+        <div style="background: var(--bg-secondary); padding: 1rem; border-radius: 0.5rem; margin-bottom: 1rem;">
+          <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+            <code style="flex: 1; word-break: break-all; font-size: 0.875rem; color: var(--text-primary);">${deviceSyncKey}</code>
+            <button id="copy-synckey-btn" class="btn-secondary" style="white-space: nowrap; padding: 0.5rem 1rem; font-size: 0.875rem;">Copy</button>
+          </div>
+          <p style="font-size: 0.75rem; color: var(--text-secondary); margin: 0;">This is your device's unique sync key</p>
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+          <button id="regenerate-synckey-btn" class="btn-secondary" style="flex: 1; padding: 0.75rem;">Generate New Key</button>
+          <button id="manual-synckey-btn" class="btn-secondary" style="flex: 1; padding: 0.75rem;">Enter Existing Key</button>
+        </div>
+        <div id="synckey-input-area" style="display: none; margin-top: 1rem;"></div>
+      `;
+
+      // Set up SyncKey control event listeners
+      this._setupSyncKeyControls();
     }
 
     // Set up sync controls
@@ -638,6 +658,85 @@ class Application {
   }
 
   /**
+   * Set up SyncKey management controls
+   * @private
+   */
+  _setupSyncKeyControls() {
+    // Copy button
+    const copySyncKeyBtn = document.getElementById('copy-synckey-btn');
+    if (copySyncKeyBtn) {
+      copySyncKeyBtn.addEventListener('click', () => {
+        const syncKey = syncManager.getSyncKey();
+        navigator.clipboard.writeText(syncKey).then(() => {
+          this.showFeedback('success', 'Sync key copied to clipboard!');
+          copySyncKeyBtn.textContent = 'Copied!';
+          setTimeout(() => {
+            copySyncKeyBtn.textContent = 'Copy';
+          }, 2000);
+        }).catch(() => {
+          this.showFeedback('error', 'Failed to copy sync key');
+        });
+      });
+    }
+
+    // Regenerate key button
+    const regenerateSyncKeyBtn = document.getElementById('regenerate-synckey-btn');
+    if (regenerateSyncKeyBtn) {
+      regenerateSyncKeyBtn.addEventListener('click', () => {
+        if (confirm('Generate a new sync key? Your current key will no longer work on other devices.')) {
+          const newKey = syncManager.regenerateSyncKey();
+          this.showFeedback('info', 'New sync key generated');
+          this.renderSettings(); // Refresh to show new key
+        }
+      });
+    }
+
+    // Manual entry button
+    const manualSyncKeyBtn = document.getElementById('manual-synckey-btn');
+    const syncKeyInputArea = document.getElementById('synckey-input-area');
+    if (manualSyncKeyBtn && syncKeyInputArea) {
+      manualSyncKeyBtn.addEventListener('click', () => {
+        if (manualSyncKeyBtn.textContent === 'Enter Existing Key') {
+          // Show input form
+          syncKeyInputArea.innerHTML = `
+            <div style="display: flex; gap: 0.5rem;">
+              <input type="text" id="manual-synckey-input" placeholder="Paste your sync key here"
+                     style="flex: 1; padding: 0.75rem; border: 1px solid var(--border-color); border-radius: 0.25rem; font-family: monospace; font-size: 0.875rem;" />
+              <button id="confirm-synckey-btn" class="btn-primary" style="padding: 0.75rem 1.5rem;">Confirm</button>
+              <button id="cancel-synckey-btn" class="btn-secondary" style="padding: 0.75rem 1.5rem;">Cancel</button>
+            </div>
+          `;
+          manualSyncKeyBtn.textContent = 'Cancel Entry';
+
+          // Confirm button
+          const confirmBtn = document.getElementById('confirm-synckey-btn');
+          if (confirmBtn) {
+            confirmBtn.addEventListener('click', () => {
+              const input = document.getElementById('manual-synckey-input');
+              const syncKey = input.value.trim();
+              if (syncManager.setSyncKey(syncKey)) {
+                this.showFeedback('success', 'Sync key updated');
+                this.renderSettings(); // Refresh
+              } else {
+                this.showFeedback('error', 'Invalid sync key format. Must be a valid UUID v4.');
+              }
+            });
+          }
+
+          // Cancel button
+          const cancelBtn = document.getElementById('cancel-synckey-btn');
+          if (cancelBtn) {
+            cancelBtn.addEventListener('click', () => {
+              syncKeyInputArea.innerHTML = '';
+              manualSyncKeyBtn.textContent = 'Enter Existing Key';
+            });
+          }
+        }
+      });
+    }
+  }
+
+  /**
    * Set up sync control UI elements
    * @private
    */
@@ -652,7 +751,8 @@ class Application {
         if (e.target.checked) {
           syncManager.enableSync();
           const data = dataManager.loadData();
-          syncManager.pushToCloud(data.syncKey, data);
+          const syncKey = syncManager.getSyncKey();
+          syncManager.pushToCloud(syncKey, data);
           this.showFeedback('success', 'Cloud sync enabled');
         } else {
           syncManager.disableSync();
@@ -684,6 +784,7 @@ class Application {
    */
   async _performManualSync() {
     const data = dataManager.loadData();
+    const syncKey = syncManager.getSyncKey();
     const manualSyncBtn = document.getElementById('manual-sync-btn');
 
     if (manualSyncBtn) {
@@ -692,7 +793,7 @@ class Application {
     }
 
     try {
-      const result = await syncManager.syncData(data.syncKey, data);
+      const result = await syncManager.syncData(syncKey, data);
       if (result !== data) {
         dataManager.mergeData(result);
         this.renderDashboard();
@@ -716,8 +817,9 @@ class Application {
    */
   async _syncFromCloud() {
     const data = dataManager.loadData();
+    const syncKey = syncManager.getSyncKey();
     try {
-      const remote = await syncManager.pullFromCloud(data.syncKey, data);
+      const remote = await syncManager.pullFromCloud(syncKey, data);
       if (remote && remote !== data) {
         const merged = await syncManager.resolveConflict(data, remote);
         if (dataManager.mergeData(merged)) {
