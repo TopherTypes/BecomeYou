@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="BecomeYou - Track identity-based personal development with temperature progression">
+  <meta name="theme-color" content="#2C3E50">
+  <title>BecomeYou - Become, Not Just Achieve</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <!-- ONBOARDING SCREEN -->
+    <div id="onboarding-screen" class="screen active">
+      <div class="header">
+        <h1>BecomeYou</h1>
+        <p>Become the person you want to be, one day at a time</p>
+      </div>
+
+      <div class="container">
+        <!-- Step Indicator -->
+        <div class="step-indicator">
+          <div class="step-indicator-dot active" id="step-0-indicator"></div>
+          <div class="step-indicator-dot" id="step-1-indicator"></div>
+          <div class="step-indicator-dot" id="step-2-indicator"></div>
+          <div class="step-indicator-dot" id="step-3-indicator"></div>
+        </div>
+
+        <!-- Step 0: Welcome -->
+        <div class="onboarding-step active" id="step-0">
+          <div class="card">
+            <h2>Welcome to BecomeYou</h2>
+            <p>
+              BecomeYou is different from to-do lists. Instead of tracking tasks, you track your
+              <strong>identity</strong> — the qualities and habits you want to embody.
+            </p>
+            <h3>How it works:</h3>
+            <ul style="padding-left: 1.5rem; margin-bottom: 1rem;">
+              <li>Define qualities you want to embody across 7 life areas</li>
+              <li>Check in daily when you demonstrate those qualities</li>
+              <li>Watch your "temperature" grow as you build consistency</li>
+              <li>View your journey on a timeline visualization</li>
+            </ul>
+            <p style="margin-bottom: 2rem;">
+              Ready to start becoming?
+            </p>
+            <button onclick="app.nextStep()" class="btn-primary">Let's Begin</button>
+          </div>
+        </div>
+
+        <!-- Step 1: Categories -->
+        <div class="onboarding-step" id="step-1">
+          <div class="card">
+            <h2>Life Categories</h2>
+            <p>You'll define personal qualities across these 7 life areas. Click to learn more:</p>
+
+            <div class="category-grid" id="category-grid-view">
+              <!-- Populated by app.js -->
+            </div>
+
+            <div style="display: flex; gap: 1rem;">
+              <button onclick="app.previousStep()" class="btn-secondary" style="flex: 1;">Back</button>
+              <button onclick="app.nextStep()" class="btn-primary" style="flex: 1;">Continue</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Focus Definition -->
+        <div class="onboarding-step" id="step-2">
+          <div class="card">
+            <h2>Define Your Foci</h2>
+            <p>
+              For each category, define 1-5 specific qualities or habits you want to embody.
+              Be specific and personal. These are the "temperatures" you'll track.
+            </p>
+
+            <div id="focus-inputs">
+              <!-- Populated by app.js -->
+            </div>
+
+            <div style="display: flex; gap: 1rem;">
+              <button onclick="app.previousStep()" class="btn-secondary" style="flex: 1;">Back</button>
+              <button onclick="app.nextStep()" class="btn-primary" style="flex: 1;">Continue</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Weight Allocation -->
+        <div class="onboarding-step" id="step-3">
+          <div class="card">
+            <h2>Allocate Weights</h2>
+            <p>
+              Assign importance weights to each focus within its category.
+              The total for each category must equal 100%.
+            </p>
+
+            <div id="weight-inputs">
+              <!-- Populated by app.js -->
+            </div>
+
+            <div style="display: flex; gap: 1rem;">
+              <button onclick="app.previousStep()" class="btn-secondary" style="flex: 1;">Back</button>
+              <button onclick="app.completeOnboarding()" class="btn-success" style="flex: 1;">Get Started</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DASHBOARD SCREEN -->
+    <div id="dashboard-screen" class="screen">
+      <div class="header">
+        <h1>BecomeYou</h1>
+        <div style="display: flex; gap: 0.5rem; justify-content: center; margin-top: 0.5rem;">
+          <button onclick="app.showScreen('dashboard')" class="btn-small" style="background-color: rgba(255, 255, 255, 0.3);">Check In</button>
+          <button onclick="app.showScreen('tapestry')" class="btn-small" style="background-color: rgba(255, 255, 255, 0.3);">Tapestry</button>
+          <button onclick="app.showScreen('settings')" class="btn-small" style="background-color: rgba(255, 255, 255, 0.3);">Settings</button>
+        </div>
+      </div>
+
+      <div class="container">
+        <!-- Daily Check-in View -->
+        <div id="checkin-view">
+          <div class="dashboard-header">
+            <h2>Daily Check-In</h2>
+            <p>Which quality did you demonstrate today?</p>
+          </div>
+
+          <div id="feedback-area">
+            <!-- Feedback messages appear here -->
+          </div>
+
+          <div class="focus-list" id="focus-list">
+            <!-- Populated by app.js -->
+          </div>
+
+          <!-- Check-in Form (hidden until focus selected) -->
+          <div id="checkin-form-container" style="display: none;">
+            <div class="checkin-form">
+              <h3 id="checkin-form-title">Rate Your Demonstration</h3>
+
+              <p>How strong was your demonstration today?</p>
+              <div class="demonstration-buttons">
+                <button onclick="app.selectDemonstration('small')" class="btn-primary">
+                  Small
+                  <div style="font-size: 0.75rem; margin-top: 0.25rem;">+3 to +6</div>
+                </button>
+                <button onclick="app.selectDemonstration('medium')" class="btn-primary">
+                  Medium
+                  <div style="font-size: 0.75rem; margin-top: 0.25rem;">+8 to +12</div>
+                </button>
+                <button onclick="app.selectDemonstration('strong')" class="btn-primary">
+                  Strong
+                  <div style="font-size: 0.75rem; margin-top: 0.25rem;">+15 to +20</div>
+                </button>
+              </div>
+
+              <label for="checkin-note">Add a note (optional)</label>
+              <textarea id="checkin-note" placeholder="What did you do? How did you feel?"></textarea>
+
+              <div style="display: flex; gap: 1rem;">
+                <button onclick="app.cancelCheckin()" class="btn-secondary" style="flex: 1;">Cancel</button>
+                <button onclick="app.submitCheckin()" class="btn-success" style="flex: 1;">Submit Check-In</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tapestry View -->
+        <div id="tapestry-view" style="display: none;">
+          <div class="dashboard-header">
+            <h2>Your Tapestry</h2>
+            <p>Timeline of your temperature progression</p>
+          </div>
+
+          <div id="tapestry-container" class="tapestry-container">
+            <!-- Rendered by TapestryView -->
+          </div>
+        </div>
+
+        <!-- Settings View -->
+        <div id="settings-view" style="display: none;">
+          <div class="dashboard-header">
+            <h2>Settings</h2>
+          </div>
+
+          <div class="card">
+            <h3>Your Sync Key</h3>
+            <p>Use this key to access your data across devices:</p>
+            <div class="sync-key-display" id="sync-key-display">
+              <!-- Populated by app.js -->
+            </div>
+            <p style="font-size: 0.875rem; color: var(--text-secondary);">
+              Copy and save this key safely. You'll need it to sync your data when you log in from another device.
+            </p>
+
+            <h3 style="margin-top: 2rem;">Data</h3>
+            <div style="display: flex; gap: 1rem;">
+              <button onclick="app.exportData()" class="btn-secondary">Export Data</button>
+              <button onclick="app.factoryReset()" class="btn-danger">Factory Reset</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript Files (order matters!) -->
+  <script src="data-manager.js"></script>
+  <script src="temperature-engine.js"></script>
+  <script src="sync.js"></script>
+  <script src="tapestry-view.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
