@@ -185,7 +185,27 @@
           </div>
 
           <div class="card">
-            <h3>Your Sync Key</h3>
+            <h3>Cloud Sync (Phase 2)</h3>
+            <p>Keep your data in sync across devices</p>
+
+            <div style="margin-bottom: 1.5rem;">
+              <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer;">
+                <input type="checkbox" id="sync-toggle" />
+                <span>Enable cloud synchronization</span>
+              </label>
+              <p style="font-size: 0.875rem; color: var(--text-secondary); margin-top: 0.5rem;">
+                Your data will be securely synced to our cloud servers, allowing you to access it from any device.
+              </p>
+            </div>
+
+            <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+              <button id="manual-sync-btn" class="btn-secondary" style="opacity: 0.5; cursor: not-allowed;" disabled>Sync Now</button>
+              <span id="sync-status" style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--text-secondary);">
+                Ready to sync
+              </span>
+            </div>
+
+            <h3 style="margin-top: 2rem;">Your Sync Key</h3>
             <p>Use this key to access your data across devices:</p>
             <div class="sync-key-display" id="sync-key-display">
               <!-- Populated by app.js -->

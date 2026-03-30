@@ -1,0 +1,24 @@
+name = "becomeyou-sync"
+type = "service"
+main = "src/index.js"
+compatibility_date = "2024-01-15"
+
+[[env.production.kv_namespaces]]
+binding = "USER_DATA"
+id = ""  # Will be set after creating KV namespace
+preview_id = ""
+
+[env.development]
+[[env.development.kv_namespaces]]
+binding = "USER_DATA"
+id = ""  # Local development KV namespace ID
+preview_id = ""
+
+[build]
+command = "npm install"
+cwd = "."
+
+[env.production]
+routes = [
+  { pattern = "becomeyou.workers.dev/*", zone_name = "example.com" }
+]

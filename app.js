@@ -26,6 +26,12 @@ class Application {
     // Apply decay to all foci based on time since last update
     dataManager.applyDecayToAllFoci();
 
+    // Set up storage listeners for cross-tab sync
+    syncManager.setupStorageListeners();
+
+    // Set up sync event handlers
+    this._setupSyncEventHandlers();
+
     // Check if user has completed onboarding
     const hasUserData = dataManager.getCategories().some(cat => cat.foci.length > 0);
 
@@ -37,6 +43,11 @@ class Application {
       // Returning user: show dashboard
       this.showScreen('dashboard');
       this.renderDashboard();
+
+      // If sync is enabled, pull latest data from cloud
+      if (syncManager.syncEnabled) {
+        this._syncFromCloud();
+      }
     }
 
     this.initialized = true;
@@ -480,6 +491,12 @@ class Application {
       this.cancelCheckin();
       this.renderDashboard();
 
+      // Sync check-in to cloud if sync is enabled (debounced)
+      if (syncManager.syncEnabled) {
+        const data = dataManager.loadData();
+        syncManager.debouncedPush(data.syncKey, data);
+      }
+
       // Clear feedback after 3 seconds
       setTimeout(() => {
         this.clearFeedback();
@@ -510,6 +527,9 @@ class Application {
         syncKeyDisplay.textContent = data.syncKey;
       }
     }
+
+    // Set up sync controls
+    this._setupSyncControls();
   }
 
   /**
@@ -571,6 +591,178 @@ class Application {
     const feedbackArea = document.getElementById('feedback-area');
     if (feedbackArea) {
       feedbackArea.innerHTML = '';
+    }
+  }
+
+  // ===== SYNC HELPER METHODS =====
+
+  /**
+   * Set up sync event handlers
+   * Listens for sync-complete, sync-conflict, and sync-enabled/disabled events
+   * @private
+   */
+  _setupSyncEventHandlers() {
+    window.addEventListener('sync-complete', (event) => {
+      const operation = event.detail?.operation || 'unknown';
+      console.log(`[APP] Sync ${operation} completed`);
+      this._updateSyncStatus();
+    });
+
+    window.addEventListener('sync-conflict', async (event) => {
+      const { localData, remoteData } = event.detail;
+      console.log('[APP] Sync conflict detected');
+
+      // Show conflict resolution dialog
+      const merged = await syncManager.resolveConflict(localData, remoteData);
+      if (dataManager.mergeData(merged)) {
+        this.showFeedback('info', 'Data synchronized from cloud');
+        this.renderDashboard();
+      }
+    });
+
+    window.addEventListener('data-updated', (event) => {
+      if (event.detail?.source === 'storage-event') {
+        console.log('[APP] Data updated from another tab');
+        // Refresh UI without triggering sync (other tab handles it)
+        this.renderDashboard();
+      }
+    });
+
+    window.addEventListener('sync-enabled', () => {
+      this._updateSyncStatus();
+    });
+
+    window.addEventListener('sync-disabled', () => {
+      this._updateSyncStatus();
+    });
+  }
+
+  /**
+   * Set up sync control UI elements
+   * @private
+   */
+  _setupSyncControls() {
+    const syncToggle = document.getElementById('sync-toggle');
+    const manualSyncBtn = document.getElementById('manual-sync-btn');
+
+    if (syncToggle) {
+      syncToggle.checked = syncManager.syncEnabled;
+
+      syncToggle.addEventListener('change', (e) => {
+        if (e.target.checked) {
+          syncManager.enableSync();
+          const data = dataManager.loadData();
+          syncManager.pushToCloud(data.syncKey, data);
+          this.showFeedback('success', 'Cloud sync enabled');
+        } else {
+          syncManager.disableSync();
+          this.showFeedback('info', 'Cloud sync disabled');
+        }
+        this._updateSyncStatus();
+      });
+    }
+
+    if (manualSyncBtn) {
+      manualSyncBtn.addEventListener('click', () => {
+        this._performManualSync();
+      });
+
+      // Enable/disable button based on sync status
+      if (syncManager.syncEnabled) {
+        manualSyncBtn.disabled = false;
+        manualSyncBtn.style.opacity = '1';
+        manualSyncBtn.style.cursor = 'pointer';
+      }
+    }
+
+    this._updateSyncStatus();
+  }
+
+  /**
+   * Perform manual sync
+   * @private
+   */
+  async _performManualSync() {
+    const data = dataManager.loadData();
+    const manualSyncBtn = document.getElementById('manual-sync-btn');
+
+    if (manualSyncBtn) {
+      manualSyncBtn.disabled = true;
+      manualSyncBtn.textContent = 'Syncing...';
+    }
+
+    try {
+      const result = await syncManager.syncData(data.syncKey, data);
+      if (result !== data) {
+        dataManager.mergeData(result);
+        this.renderDashboard();
+      }
+      this.showFeedback('success', 'Sync completed');
+    } catch (error) {
+      console.error('[APP] Manual sync failed:', error);
+      this.showFeedback('error', 'Sync failed. Check your connection and try again.');
+    } finally {
+      if (manualSyncBtn) {
+        manualSyncBtn.disabled = false;
+        manualSyncBtn.textContent = 'Sync Now';
+      }
+      this._updateSyncStatus();
+    }
+  }
+
+  /**
+   * Sync data from cloud on app startup/focus
+   * @private
+   */
+  async _syncFromCloud() {
+    const data = dataManager.loadData();
+    try {
+      const remote = await syncManager.pullFromCloud(data.syncKey, data);
+      if (remote && remote !== data) {
+        const merged = await syncManager.resolveConflict(data, remote);
+        if (dataManager.mergeData(merged)) {
+          this.renderDashboard();
+        }
+      }
+    } catch (error) {
+      console.error('[APP] Error syncing from cloud:', error);
+    }
+  }
+
+  /**
+   * Update sync status display
+   * @private
+   */
+  _updateSyncStatus() {
+    const syncStatus = document.getElementById('sync-status');
+    const manualSyncBtn = document.getElementById('manual-sync-btn');
+
+    if (syncStatus) {
+      if (syncManager.syncEnabled) {
+        if (syncManager.lastSyncTime) {
+          const lastSync = new Date(syncManager.lastSyncTime);
+          syncStatus.textContent = `✓ Last synced ${this._formatTime(lastSync)}`;
+          syncStatus.style.color = 'var(--success-color, #4ade80)';
+        } else {
+          syncStatus.textContent = '○ Ready to sync';
+          syncStatus.style.color = 'var(--text-secondary)';
+        }
+      } else {
+        syncStatus.textContent = '○ Sync disabled';
+        syncStatus.style.color = 'var(--text-secondary)';
+      }
+    }
+
+    if (manualSyncBtn) {
+      if (syncManager.syncEnabled) {
+        manualSyncBtn.disabled = false;
+        manualSyncBtn.style.opacity = '1';
+        manualSyncBtn.style.cursor = 'pointer';
+      } else {
+        manualSyncBtn.disabled = true;
+        manualSyncBtn.style.opacity = '0.5';
+        manualSyncBtn.style.cursor = 'not-allowed';
+      }
     }
   }
 
