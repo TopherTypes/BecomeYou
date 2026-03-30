@@ -473,6 +473,30 @@ class DataManager {
       return false;
     }
   }
+
+  /**
+   * Get data version for sync purposes
+   * Uses lastModified timestamp as version number
+   * @returns {number} Version number (milliseconds since epoch)
+   */
+  getDataVersion() {
+    if (!this.data || !this.data.lastModified) return 0;
+    return new Date(this.data.lastModified).getTime();
+  }
+
+  /**
+   * Merge external data into local state
+   * Called by SyncManager when conflict resolution produces merged data
+   * @param {object} mergedData - Data resulting from conflict resolution
+   * @returns {boolean} Success status
+   */
+  mergeData(mergedData) {
+    if (!this._validateSchema(mergedData)) {
+      console.error('Merged data fails schema validation');
+      return false;
+    }
+    return this.saveData(mergedData);
+  }
 }
 
 // Initialize global instance
